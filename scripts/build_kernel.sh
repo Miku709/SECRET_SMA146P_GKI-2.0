@@ -22,6 +22,8 @@ PERFORMANCE_PROFILE="${PERFORMANCE_PROFILE:-balanced}"
 FEATURE_DROIDSPACES="${FEATURE_DROIDSPACES:-false}"
 FEATURE_ZRAM_WRITEBACK="${FEATURE_ZRAM_WRITEBACK:-true}"
 FEATURE_IPV6_NAT_IPSET="${FEATURE_IPV6_NAT_IPSET:-false}"
+FEATURE_SUSFS="${FEATURE_SUSFS:-true}"
+FEATURE_NOMOUNT="${FEATURE_NOMOUNT:-false}"
 FEATURE_TTL="${FEATURE_TTL:-false}"
 
 die() {
@@ -174,6 +176,75 @@ if [[ "$KSU" == finasu ]]; then
     if ! grep -Fxq 'obj-$(CONFIG_KSU) += kernelsu/' "$DRIVERS_MAKEFILE"; then
         MAKE_HOOK_ADDED=1
     fi
+    
+    
+    if [[ "$KSU" == finasu ]]; then
+    ...
+else
+    install_builtin
+fi
+
+# ---------------------------------------------------------
+# SUSFS integration
+# ---------------------------------------------------------
+
+if [[ "$FEATURE_SUSFS" == true ]]; then
+    case "$KSU" in
+        finasu|sukisu|next|bakasu)
+            log "Preparing SUSFS for $KSU"
+
+            bash "$ROOT/scripts/susfs/prepare_susfs.sh" \
+                "$KERNEL_DIR" "$KSU_SRC" "$KSU"
+            ;;
+
+        kazesu)
+            log "SUSFS skipped for KazeSU (unsupported integration)"
+            ;;
+
+        *)
+            die "Unsupported root flavor for SUSFS: $KSU"
+            ;;
+    esac
+fi
+
+# ---------------------------------------------------------
+# NoMount integration
+# ---------------------------------------------------------
+
+if [[ "$FEATURE_NOMOUNT" == true ]]; then
+    log "Applying NoMount kernel integration"
+
+    NOMOUNT_REF="${NOMOUNT_REF:-v2.3.1}"
+    NOMOUNT_SETUP="$OUT_DIR/nomount-setup.sh"
+
+    mkdir -p "$OUT_DIR"
+
+    curl -fL --retry 3 \
+        "https://raw.githubusercontent.com/maxsteeel/nomount/${NOMOUNT_REF}/kernel/setup.sh" \
+        -o "$NOMOUNT_SETUP"
+
+    chmod +x "$NOMOUNT_SETUP"
+
+    (
+        cd "$KERNEL_DIR"
+        bash "$NOMOUNT_SETUP" "$NOMOUNT_REF"
+    )
+
+    [[ -f "$KERNEL_DIR/fs/nomount/Kconfig" ]] ||
+        die "NoMount setup did not create fs/nomount/Kconfig"
+
+    [[ -f "$KERNEL_DIR/fs/nomount/Makefile" ]] ||
+        die "NoMount setup did not create fs/nomount/Makefile"
+
+    [[ -L "$KERNEL_DIR/fs/nomount" ]] ||
+        die "NoMount setup did not create the fs/nomount symlink"
+
+    grep -q 'config NOMOUNT' "$KERNEL_DIR/fs/nomount/Kconfig" ||
+        die "NoMount CONFIG_NOMOUNT definition was not found"
+
+    log "NoMount integration source verified"
+fi
+    
     if ! grep -Fxq 'source "drivers/kernelsu/Kconfig"' "$DRIVERS_KCONFIG"; then
         KCONFIG_HOOK_ADDED=1
     fi
@@ -247,6 +318,7 @@ make "${MAKE_ARGS[@]}" olddefconfig
 
 export LTO_MODE MEMORY_PROFILE STORAGE_PROFILE NETWORK_PROFILE DEBUGGING_PROFILE PERFORMANCE_PROFILE
 export FEATURE_DROIDSPACES FEATURE_ZRAM_WRITEBACK FEATURE_IPV6_NAT_IPSET FEATURE_TTL
+export FEATURE_SUSFS FEATURE_NOMOUNT
 bash "$ROOT/scripts/verify_optional_features_config.sh" "$BUILD_OBJ/.config"
 "$KERNEL_DIR/scripts/config" --file "$BUILD_OBJ/.config" --state KSU | grep -qx y ||
     die "Built-in root integration did not enable CONFIG_KSU"
@@ -301,6 +373,8 @@ if [[ "$GENERATE_MANIFEST" == 1 ]]; then
         printf 'ZRAM writeback: %s\n' "$FEATURE_ZRAM_WRITEBACK"
         printf 'IPv6 NAT ipset: %s\n' "$FEATURE_IPV6_NAT_IPSET"
         printf 'IPv4 TTL and IPv6 hoplimit: %s\n' "$FEATURE_TTL"
+        printf 'SUSFS: %s\n' "$FEATURE_SUSFS"
+        printf 'NoMount: %s\n' "$FEATURE_NOMOUNT"
         printf 'Toolchain: %s\n' "$(clang --version | head -n1)"
         printf 'Build host: %s\n' "$(uname -a)"
         printf 'Build date UTC: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
