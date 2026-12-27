@@ -18,7 +18,22 @@ Repository Structure
 
 Building
 
-Build instructions and required dependencies will be documented here.
+The GitHub Actions workflow builds both SukiSU-Ultra and KernelSU-Next using
+the AOSP Clang r510928 toolchain and the existing GKI 6.6 / MT6833 A14
+configuration fragments. It uploads the kernel image, build configuration,
+release metadata, AnyKernel3 ZIP, and build log for each variant.
+
+To run either build locally, install the kernel build dependencies, provide the
+same AOSP Clang toolchain, and run:
+
+```sh
+CLANG_DIR="$HOME/clang" ./scripts/build_ksu.sh sukisu
+CLANG_DIR="$HOME/clang" ./scripts/build_ksu.sh next
+```
+
+Outputs are written to `out/<variant>/dist/`. The build enables the selected
+root implementation and disables Samsung DEFEX in the generated build
+configuration; the repository's defconfig and overlay files are not edited.
 
 Disclaimer
 
