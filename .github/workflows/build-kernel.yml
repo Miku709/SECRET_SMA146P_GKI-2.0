@@ -213,12 +213,12 @@ jobs:
         id: build
         env:
           KSU: ${{ matrix.root }}
-          LTO_MODE: ${{ inputs.lto_mode && 'thin' || 'default' }}
-          MEMORY_PROFILE: ${{ inputs.memory_profile && 'expanded' || 'default' }}
-          STORAGE_PROFILE: ${{ inputs.storage_profile && 'expanded' || 'default' }}
-          NETWORK_PROFILE: ${{ inputs.network_profile && 'expanded' || 'default' }}
-          DEBUGGING_PROFILE: ${{ inputs.debugging_profile && 'expanded' || 'default' }}
-          PERFORMANCE_PROFILE: ${{ inputs.performance_profile || 'balanced' }}
+          LTO_MODE: ${{ inputs.lto_mode }}
+          MEMORY_PROFILE: ${{ inputs.memory_profile }}
+          STORAGE_PROFILE: ${{ inputs.storage_profile }}
+          NETWORK_PROFILE: ${{ inputs.network_profile }}
+          DEBUGGING_PROFILE: ${{ inputs.debugging_profile }}
+          PERFORMANCE_PROFILE: ${{ inputs.performance_profile }}
           FEATURE_DROIDSPACES: ${{ inputs.droidspaces && 'true' || 'false' }}
           FEATURE_ZRAM_WRITEBACK: ${{ github.event_name != 'workflow_dispatch' || inputs.zram_writeback }}
           FEATURE_IPV6_NAT_IPSET: ${{ inputs.ipv6_nat_ipset && 'true' || 'false' }}
