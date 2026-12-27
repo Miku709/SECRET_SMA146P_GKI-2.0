@@ -2,6 +2,96 @@ name: Build SM-A146U kernel
 
 on:
   workflow_dispatch:
+    inputs:
+      root_flavor:
+        description: Select one built-in root integration or build all five
+        type: choice
+        options: [all, next, finasu, sukisu, kazesu, bakasu]
+        default: all
+        required: true
+      droidspaces:
+        description: Enable Droidspaces compatibility and dependencies
+        type: boolean
+        default: false
+        required: true
+      zram_writeback:
+        description: Enable ZRAM writeback
+        type: boolean
+        default: true
+        required: true
+      ipv6_nat_ipset:
+        description: Enable IPv6 NAT and ipset support
+        type: boolean
+        default: false
+        required: true
+      ttl_support:
+        description: Enable IPv4 TTL and IPv6 hoplimit targets
+        type: boolean
+        default: false
+        required: true
+      lto_mode:
+        description: Enable Clang ThinLTO
+        type: boolean
+        default: false
+        required: true
+      memory_profile:
+        description: Enable optional SM-A146U memory features
+        type: boolean
+        default: false
+        required: true
+      storage_profile:
+        description: Enable optional SM-A146U storage features
+        type: boolean
+        default: false
+        required: true
+      network_profile:
+        description: Enable optional SM-A146U network features
+        type: boolean
+        default: false
+        required: true
+      debugging_profile:
+        description: Enable optional kernel debugging features
+        type: boolean
+        default: false
+        required: true
+      performance_profile:
+        description: Select SM-A146U performance configuration
+        type: choice
+        options: [balanced, performance, none]
+        default: balanced
+        required: true
+      config_only:
+        description: Generate and validate .config without compiling or packaging
+        type: boolean
+        default: false
+        required: true
+      generate_manifest:
+        description: Generate and upload build-manifest.txt
+        type: boolean
+        default: false
+        required: true
+      release_mode:
+        description: Upload workflow artifacts or publish a GitHub Release
+        type: choice
+        options: [workflow, prerelease, stable]
+        default: workflow
+        required: true
+      release_tag:
+        description: Custom semantic release tag; prereleases require a suffix
+        type: string
+        default: ""
+        required: false
+      stock_boot_url:
+        description: Direct URL to a stock boot.img or boot.img.lz4
+        type: string
+        default: ""
+        required: false
+  pull_request:
+    paths:
+      - ".github/workflows/build-kernel.yml"
+      - "scripts/**"
+      - "kernel-6.6/**"
+      - "kernel/kernel_device_modules-6.6/**"
   push:
     paths:
       - ".github/workflows/build-kernel.yml"
@@ -9,19 +99,84 @@ on:
       - "kernel-6.6/**"
       - "kernel/kernel_device_modules-6.6/**"
 
+permissions:
+  contents: read
+
 env:
   CLANG_VERSION: r510928
   CLANG_REF: android-15.0.0_r1
+  MAGISK_VERSION: v31.1
 
 jobs:
+  config-tests:
+    name: Validate SM-A146U config and release inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install config test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bc bison build-essential flex libelf-dev \
+            libncurses-dev libssl-dev lz4 make zip binutils-aarch64-linux-gnu python3 git curl
+
+      - name: Cache AOSP Clang
+        id: clang-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/clang
+          key: clang-${{ env.CLANG_VERSION }}-${{ env.CLANG_REF }}
+
+      - name: Download AOSP Clang
+        if: steps.clang-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/clang
+          curl -fL --retry 5 --retry-delay 10 -o clang.tgz \
+            "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/${CLANG_REF}/clang-${CLANG_VERSION}.tar.gz"
+          tar xzf clang.tgz -C ~/clang
+          rm clang.tgz
+
+      - name: Validate configuration profiles, feature dependencies, and tags
+        run: |
+          export PATH="$HOME/clang/bin:$PATH"
+          bash -n scripts/build_kernel.sh scripts/resolve_manager_version.sh \
+            scripts/generate_optional_features_config.sh \
+            scripts/verify_optional_features_config.sh scripts/resolve_release_tag.sh \
+            scripts/repack_boot.sh scripts/tests/test_config_generation.sh \
+            scripts/tests/test_manager_version.sh scripts/tests/test_release_tag.sh \
+            scripts/tests/test_repack_boot.sh
+          bash scripts/tests/test_config_generation.sh
+          bash scripts/tests/test_manager_version.sh
+          bash scripts/tests/test_release_tag.sh
+          bash scripts/tests/test_repack_boot.sh
+
+      - name: Verify config-only builder and manifest
+        env:
+          KSU: next
+          CONFIG_ONLY: "1"
+          GENERATE_MANIFEST: "1"
+          OUT_DIR: ${{ runner.temp }}/config-only
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clang"
+          bash scripts/build_kernel.sh
+          test -s "$OUT_DIR/dist/.config"
+          test -s "$OUT_DIR/dist/build-manifest.txt"
+          test ! -e "$OUT_DIR/obj/arch/arm64/boot/Image"
+          test ! -e "$OUT_DIR/obj/AnyKernel3"
+
   build:
-    name: Build ${{ matrix.variant }}
+    name: Build ${{ matrix.root }}
+    needs: config-tests
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        variant: [sukisu, next]
+        root: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.root_flavor != 'all' && format('["{0}"]', inputs.root_flavor) || '["next","finasu","sukisu","kazesu","bakasu"]') }}
     steps:
       - name: Free runner disk space
         run: |
@@ -55,20 +210,175 @@ jobs:
           tar xzf clang.tgz -C ~/clang
           rm clang.tgz
 
-      - name: Compile and package
+      - name: Validate build helpers
+        run: |
+          bash -n scripts/build_kernel.sh
+          bash -n scripts/resolve_manager_version.sh
+          bash -n scripts/generate_optional_features_config.sh
+          bash -n scripts/verify_optional_features_config.sh
+          bash -n scripts/resolve_release_tag.sh
+          git apply --check --unidiff-zero --directory=kernel-6.6 \
+            scripts/patches/droidspaces-fix-sysvipc-kabi-sm-a146u.patch
+
+      - name: Build or generate the selected configuration
+        id: build
         env:
-          KSU_VARIANT: ${{ matrix.variant }}
+          KSU: ${{ matrix.root }}
+          LTO_MODE: ${{ inputs.lto_mode && 'thin' || 'default' }}
+          MEMORY_PROFILE: ${{ inputs.memory_profile && 'expanded' || 'default' }}
+          STORAGE_PROFILE: ${{ inputs.storage_profile && 'expanded' || 'default' }}
+          NETWORK_PROFILE: ${{ inputs.network_profile && 'expanded' || 'default' }}
+          DEBUGGING_PROFILE: ${{ inputs.debugging_profile && 'expanded' || 'default' }}
+          PERFORMANCE_PROFILE: ${{ inputs.performance_profile || 'balanced' }}
+          FEATURE_DROIDSPACES: ${{ inputs.droidspaces && 'true' || 'false' }}
+          FEATURE_ZRAM_WRITEBACK: ${{ github.event_name != 'workflow_dispatch' || inputs.zram_writeback }}
+          FEATURE_IPV6_NAT_IPSET: ${{ inputs.ipv6_nat_ipset && 'true' || 'false' }}
+          FEATURE_TTL: ${{ inputs.ttl_support && 'true' || 'false' }}
+          CONFIG_ONLY: ${{ inputs.config_only && '1' || '0' }}
+          GENERATE_MANIFEST: ${{ inputs.generate_manifest && '1' || '0' }}
         run: |
           export CLANG_DIR="$HOME/clang"
           set -o pipefail
-          ./scripts/build_ksu.sh "$KSU_VARIANT" 2>&1 | tee "build-${KSU_VARIANT}.log"
+          bash scripts/build_kernel.sh 2>&1 | tee "build-${KSU}.log"
 
-      - name: Upload build outputs and log
+      - name: Repack the supplied stock boot image
+        if: ${{ !inputs.config_only && inputs.stock_boot_url != '' }}
+        env:
+          STOCK_BOOT_URL: ${{ inputs.stock_boot_url }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o magisk.apk \
+            "https://github.com/topjohnwu/Magisk/releases/download/${MAGISK_VERSION}/Magisk-${MAGISK_VERSION}.apk"
+          mkdir -p "$HOME/bin"
+          unzip -p magisk.apk lib/x86_64/libmagiskboot.so > "$HOME/bin/magiskboot"
+          chmod +x "$HOME/bin/magiskboot"
+          export PATH="$HOME/bin:$PATH"
+          url_path="${STOCK_BOOT_URL%%\?*}"
+          url_path="${url_path%%\#*}"
+          case "$url_path" in
+            *.img.lz4) boot_file=stock_boot.img.lz4 ;;
+            *.img) boot_file=stock_boot.img ;;
+            *) echo "Stock boot URL must end in .img or .img.lz4" >&2; exit 1 ;;
+          esac
+          curl -fL --retry 3 -o "$boot_file" "$STOCK_BOOT_URL"
+          bash scripts/repack_boot.sh "$boot_file" out/dist/Image out/dist
+
+      - name: Upload build outputs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: a14xm-${{ matrix.variant }}-${{ github.run_id }}
+          name: SM-A146U-${{ matrix.root }}-${{ github.run_id }}
           path: |
-            out/${{ matrix.variant }}/dist/**
-            build-${{ matrix.variant }}.log
+            out/dist/*
+            out/dist/.config
+            build-${{ matrix.root }}.log
+          include-hidden-files: true
+          if-no-files-found: warn
+          compression-level: 0
+
+      - name: Upload flashable kernel ZIP
+        if: ${{ !inputs.config_only }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ steps.build.outputs.zip_name }}
+          path: out/dist/${{ steps.build.outputs.zip_name }}
           if-no-files-found: error
+          compression-level: 0
+          archive: false
+
+      - name: Upload build manifest
+        if: ${{ always() && inputs.generate_manifest }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: SM-A146U-${{ matrix.root }}-manifest-${{ github.run_id }}
+          path: out/dist/build-manifest.txt
+          if-no-files-found: warn
+          compression-level: 0
+
+  verify-artifacts:
+    name: Verify uploaded kernel ZIP artifacts
+    needs: build
+    if: ${{ !inputs.config_only }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: SM-A146U-*.zip
+          path: release-assets
+          merge-multiple: true
+          skip-decompress: true
+
+      - name: Validate downloaded ZIP assets
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          assets=(release-assets/*.zip)
+          ((${#assets[@]} > 0)) || { echo "No kernel ZIP artifacts were downloaded" >&2; exit 1; }
+          for asset in "${assets[@]}"; do
+            test -s "$asset"
+            unzip -tq "$asset"
+          done
+
+  publish:
+    name: Publish GitHub Release
+    needs: [build, verify-artifacts]
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.config_only && inputs.release_mode != 'workflow' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: SM-A146U-*.zip
+          path: release-assets
+          merge-multiple: true
+          skip-decompress: true
+
+      - name: Validate custom release tag and ZIP assets
+        id: release
+        env:
+          RELEASE_MODE: ${{ inputs.release_mode }}
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          bash scripts/resolve_release_tag.sh "$RELEASE_MODE" "$RELEASE_TAG_INPUT" >> "$GITHUB_OUTPUT"
+          shopt -s nullglob
+          assets=(release-assets/*.zip)
+          ((${#assets[@]} > 0)) || { echo "No kernel ZIP assets found" >&2; exit 1; }
+          for asset in "${assets[@]}"; do
+            test -s "$asset"
+            unzip -tq "$asset"
+          done
+
+      - name: Publish prerelease
+        if: ${{ inputs.release_mode == 'prerelease' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.release.outputs.RELEASE_TAG }}
+        run: |
+          shopt -s nullglob
+          assets=(release-assets/*.zip)
+          gh release create "$RELEASE_TAG" "${assets[@]}" \
+            --target "$GITHUB_SHA" --title "SM-A146U ${RELEASE_TAG}" \
+            --generate-notes --prerelease --latest=false
+
+      - name: Publish stable release
+        if: ${{ inputs.release_mode == 'stable' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.release.outputs.RELEASE_TAG }}
+        run: |
+          shopt -s nullglob
+          assets=(release-assets/*.zip)
+          gh release create "$RELEASE_TAG" "${assets[@]}" \
+            --target "$GITHUB_SHA" --title "SM-A146U ${RELEASE_TAG}" \
+            --generate-notes
