@@ -90,6 +90,34 @@ else
     echo "Clang/LLD unavailable; validating non-LTO config options only" >&2
 fi
 
+# SUSFS disabled fragment
+SUSFS_OFF="$WORK/susfs-off.config"
+
+env KSU=next FEATURE_SUSFS=false FEATURE_NOMOUNT=false \
+    bash "$ROOT/scripts/generate_optional_features_config.sh" \
+    "$SUSFS_OFF" >/dev/null
+
+grep -Fxq '# CONFIG_KSU_SUSFS is not set' "$SUSFS_OFF" ||
+    { echo "SUSFS disable selection was not generated" >&2; exit 1; }
+
+# NoMount enabled fragment
+NOMOUNT_ON="$WORK/nomount-on.config"
+
+env KSU=next FEATURE_SUSFS=true FEATURE_NOMOUNT=true \
+    bash "$ROOT/scripts/generate_optional_features_config.sh" \
+    "$NOMOUNT_ON" >/dev/null
+
+grep -Fxq 'CONFIG_NOMOUNT=y' "$NOMOUNT_ON" ||
+    { echo "NoMount enable selection was not generated" >&2; exit 1; }
+
+# BakaSU must reject SUSFS being disabled
+if env KSU=bakasu FEATURE_SUSFS=false FEATURE_NOMOUNT=false \
+    bash "$ROOT/scripts/generate_optional_features_config.sh" \
+    "$WORK/bakasu-invalid.config" >/dev/null 2>&1; then
+    echo "BakaSU incorrectly accepted SUSFS being disabled" >&2
+    exit 1
+fi
+
 make_case all-options \
     LTO_MODE="$LTO_MODE" PERFORMANCE_PROFILE=performance \
     MEMORY_PROFILE=expanded STORAGE_PROFILE=expanded NETWORK_PROFILE=expanded \
