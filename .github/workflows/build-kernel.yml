@@ -209,7 +209,7 @@ jobs:
           git apply --check --unidiff-zero --directory=kernel-6.6 \
             scripts/patches/droidspaces-fix-sysvipc-kabi-sm-a146u.patch
 
-      - name: Build or generate the selected configuration
+      - name: Build kernel
         id: build
         env:
           KSU: ${{ matrix.root }}
