@@ -125,7 +125,7 @@ env:
 
 jobs:
   config-tests:
-    name: Validate SM-A146U config and release inputs
+    name: Validate SM-A146P config and release inputs
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -167,8 +167,9 @@ jobs:
           bash scripts/tests/test_config_generation.sh
           bash scripts/tests/test_manager_version.sh
           bash scripts/tests/test_release_tag.sh
-          bash scripts/tests/test_repack_boot.sh
-
+          bash scripts/tests/test_repack_boot.sh          
+          bash -n scripts/susfs/prepare_susfs.sh
+      
       - name: Verify config-only builder and manifest
         env:
           KSU: next
@@ -247,6 +248,8 @@ jobs:
           DEBUGGING_PROFILE: ${{ inputs.debugging_profile }}
           PERFORMANCE_PROFILE: ${{ inputs.performance_profile }}
           FEATURE_DROIDSPACES: ${{ inputs.droidspaces && 'true' || 'false' }}
+          FEATURE_SUSFS: ${{ inputs.susfs && 'true' || 'false' }}
+          FEATURE_NOMOUNT: ${{ inputs.nomount && 'true' || 'false' }}
           FEATURE_ZRAM_WRITEBACK: ${{ github.event_name != 'workflow_dispatch' || inputs.zram_writeback }}
           FEATURE_IPV6_NAT_IPSET: ${{ inputs.ipv6_nat_ipset && 'true' || 'false' }}
           FEATURE_TTL: ${{ inputs.ttl_support && 'true' || 'false' }}
