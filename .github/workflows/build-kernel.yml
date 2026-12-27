@@ -9,78 +9,105 @@ on:
         options: [all, next, finasu, sukisu, kazesu, bakasu]
         default: all
         required: true
+      
+      susfs:
+        description: Enable SUSFS for supported root managers; BakaSU requires it and KazeSU skips it
+        type: boolean
+        default: true
+        required: true
+
+      nomount:
+        description: Enable NoMount filesystem support
+        type: boolean
+        default: true
+        required: true      
+     
       droidspaces:
         description: Enable Droidspaces compatibility and dependencies
         type: boolean
-        default: false
+        default: true
         required: true
+      
       zram_writeback:
         description: Enable ZRAM writeback
         type: boolean
         default: true
         required: true
+     
       ipv6_nat_ipset:
         description: Enable IPv6 NAT and ipset support
         type: boolean
         default: false
         required: true
+      
       ttl_support:
         description: Enable IPv4 TTL and IPv6 hoplimit targets
         type: boolean
         default: false
         required: true
+     
       lto_mode:
         description: Enable Clang ThinLTO
         type: boolean
         default: false
         required: true
+    
       memory_profile:
         description: Enable optional SM-A146U memory features
         type: boolean
         default: false
         required: true
+      
       storage_profile:
         description: Enable optional SM-A146U storage features
         type: boolean
         default: false
         required: true
+     
       network_profile:
         description: Enable optional SM-A146U network features
         type: boolean
         default: false
         required: true
+     
       debugging_profile:
         description: Enable optional kernel debugging features
         type: boolean
         default: false
         required: true
+     
       performance_profile:
         description: Select SM-A146U performance configuration
         type: choice
         options: [balanced, performance, none]
         default: balanced
         required: true
+    
       config_only:
         description: Generate and validate .config without compiling or packaging
         type: boolean
         default: false
         required: true
+      
       generate_manifest:
         description: Generate and upload build-manifest.txt
         type: boolean
         default: false
         required: true
+     
       release_mode:
         description: Upload workflow artifacts or publish a GitHub Release
         type: choice
         options: [workflow, prerelease, stable]
         default: workflow
         required: true
+     
       release_tag:
         description: Custom semantic release tag; prereleases require a suffix
         type: string
         default: ""
         required: false
+   
       stock_boot_url:
         description: Direct URL to a stock boot.img or boot.img.lz4
         type: string
