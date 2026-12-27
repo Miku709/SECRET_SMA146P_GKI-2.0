@@ -47,6 +47,12 @@ make_base() {
 BASE_CONFIG="$(make_base)"
 [[ "$("$KERNEL_DIR/scripts/config" --file "$BASE_CONFIG" --state SEC_INPUT_BOOSTER)" == m ]] ||
     { echo "SM-A146U user-mode configuration lost Samsung's input booster selection" >&2; exit 1; }
+KERNEL_RELEASE="$(make -s --no-print-directory -C "$KERNEL_DIR" \
+    "O=$(dirname "$BASE_CONFIG")" ARCH=arm64 \
+    "KCONFIG_EXT_PREFIX=$(realpath --relative-to="$KERNEL_DIR" "$DM_DIR")/" \
+    "DEVICE_MODULES_REL_DIR=$DM_DIR" LOCALVERSION=-A146U-MAJESTY kernelrelease)"
+[[ "$KERNEL_RELEASE" =~ ^[A-Za-z0-9._+-]+$ ]] ||
+    { echo "Kernel release output is not a single filename-safe value: $KERNEL_RELEASE" >&2; exit 1; }
 
 make_case() {
     local name="$1"

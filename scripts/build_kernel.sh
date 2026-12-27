@@ -254,7 +254,8 @@ fi
 
 cp "$BUILD_OBJ/.config" "$DIST/kernel.config"
 cp "$BUILD_OBJ/.config" "$DIST/.config"
-KERNEL_RELEASE="$(make "${MAKE_ARGS[@]}" kernelrelease)"
+KERNEL_RELEASE="$(make -s --no-print-directory "${MAKE_ARGS[@]}" kernelrelease)"
+[[ "$KERNEL_RELEASE" =~ ^[A-Za-z0-9._+-]+$ ]] || die "Invalid kernel release: $KERNEL_RELEASE"
 printf '%s\n' "$KERNEL_RELEASE" > "$DIST/kernel.release"
 
 ROOT_SLUG="${ROOT_LABEL// /-}"
