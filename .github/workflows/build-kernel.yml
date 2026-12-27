@@ -280,8 +280,8 @@ jobs:
         if: ${{ !inputs.config_only }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: kernel-${{ matrix.root }}
-          path: out/dist/*.zip
+          name: ${{ steps.build.outputs.zip_name }}
+          path: out/dist/${{ steps.build.outputs.zip_name }}
           if-no-files-found: error
           compression-level: 0
           archive: false
@@ -295,9 +295,35 @@ jobs:
           if-no-files-found: warn
           compression-level: 0
 
+  verify-artifacts:
+    name: Verify uploaded kernel ZIP artifacts
+    needs: build
+    if: ${{ !inputs.config_only }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: SM-A146U-*.zip
+          path: release-assets
+          merge-multiple: true
+
+      - name: Validate downloaded ZIP assets
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          assets=(release-assets/*.zip)
+          ((${#assets[@]} > 0)) || { echo "No kernel ZIP artifacts were downloaded" >&2; exit 1; }
+          for asset in "${assets[@]}"; do
+            test -s "$asset"
+            unzip -tq "$asset"
+          done
+
   publish:
     name: Publish GitHub Release
-    needs: build
+    needs: [build, verify-artifacts]
     if: ${{ github.event_name == 'workflow_dispatch' && !inputs.config_only && inputs.release_mode != 'workflow' }}
     runs-on: ubuntu-24.04
     permissions:
@@ -311,7 +337,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: kernel-*
+          pattern: SM-A146U-*.zip
           path: release-assets
           merge-multiple: true
 
