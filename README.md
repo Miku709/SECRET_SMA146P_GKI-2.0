@@ -55,8 +55,14 @@ from this phase.
 
 Validation status
 
-- CI run `52130509585` built and packaged all five root flavors; the generated
-  AnyKernel ZIPs passed ZIP integrity checks.
+- All five root build jobs succeeded in CI run `52133293495`; each generated
+  AnyKernel ZIP passed the builder's integrity check. The fixed artifact
+  download-and-integrity job then passed in run `52136891686`.
+- The KernelSU-Next build job in run `52135544007` compiled with Droidspaces,
+  every supported feature enabled, ThinLTO, expanded BETTER-OFF profiles, and
+  the Performance profile. Its downloaded `.config` and manifest confirmed the
+  expected Kconfig symbols, selected options, manager commit, and kernel
+  release.
 - Config-only run `52133361145` generated and uploaded `.config` and the build
   manifest without compiling or packaging. The downloaded files confirmed the
   selected built-in root and enabled feature symbols.
