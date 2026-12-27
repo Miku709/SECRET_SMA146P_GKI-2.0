@@ -1,4 +1,4 @@
-name: Build SM-A146U kernel
+name: Build kernel
 
 on:
   workflow_dispatch:
