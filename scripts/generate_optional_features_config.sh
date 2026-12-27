@@ -16,6 +16,9 @@ FEATURE_DROIDSPACES="${FEATURE_DROIDSPACES:-false}"
 FEATURE_ZRAM_WRITEBACK="${FEATURE_ZRAM_WRITEBACK:-true}"
 FEATURE_IPV6_NAT_IPSET="${FEATURE_IPV6_NAT_IPSET:-false}"
 FEATURE_TTL="${FEATURE_TTL:-false}"
+FEATURE_SUSFS="${FEATURE_SUSFS:-true}"
+FEATURE_NOMOUNT="${FEATURE_NOMOUNT:-false}"
+KSU="${KSU:-next}"
 
 die() {
     printf 'ERROR: %s\n' "$*" >&2
@@ -68,6 +71,8 @@ check_boolean FEATURE_DROIDSPACES "$FEATURE_DROIDSPACES"
 check_boolean FEATURE_ZRAM_WRITEBACK "$FEATURE_ZRAM_WRITEBACK"
 check_boolean FEATURE_IPV6_NAT_IPSET "$FEATURE_IPV6_NAT_IPSET"
 check_boolean FEATURE_TTL "$FEATURE_TTL"
+check_boolean FEATURE_SUSFS "$FEATURE_SUSFS"
+check_boolean FEATURE_NOMOUNT "$FEATURE_NOMOUNT"
 
 mkdir -p "$(dirname "$OUTPUT")"
 : > "$OUTPUT"
@@ -87,6 +92,10 @@ case "$PERFORMANCE_PROFILE" in
         ;;
     none) ;;
 esac
+
+if [[ "$KSU" == "bakasu" && "$FEATURE_SUSFS" == "false" ]]; then
+    die "BakaSU's checked-in integration requires SUSFS; disable SUSFS only with another root manager"
+fi
 
 if [[ "$MEMORY_PROFILE" == "expanded" ]]; then
     set_symbol SWAP y
@@ -157,3 +166,30 @@ if [[ "$FEATURE_DROIDSPACES" == true ]]; then
 fi
 
 printf 'Generated SM-A146U feature fragment: %s\n' "$OUTPUT"
+
+# ---------------------------------------------------------
+# NoMount configuration
+# ---------------------------------------------------------
+
+if [[ "$FEATURE_NOMOUNT" == "true" ]]; then
+    printf 'CONFIG_NOMOUNT=y\n' >> "$OUTPUT"
+else
+    printf '# CONFIG_NOMOUNT is not set\n' >> "$OUTPUT"
+fi
+
+# ---------------------------------------------------------
+# SUSFS configuration
+# ---------------------------------------------------------
+
+if [[ "$FEATURE_SUSFS" == "false" && "$KSU" != "kazesu" ]]; then
+    for symbol in \
+        KSU_SUSFS KSU_SUSFS_SUS_PATH KSU_SUSFS_SUS_MOUNT \
+        KSU_SUSFS_SUS_KSTAT KSU_SUSFS_SPOOF_UNAME \
+        KSU_SUSFS_ENABLE_LOG KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS \
+        KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
+        KSU_SUSFS_OPEN_REDIRECT KSU_SUSFS_SUS_MAP \
+        KSU_SUSFS_PRIORITY_UID_FILTER \
+        KSU_SUSFS_INLINE_HOOK; do
+        printf '# CONFIG_%s is not set\n' "$symbol" >> "$OUTPUT"
+    done
+fi
