@@ -146,8 +146,10 @@ jobs:
             scripts/generate_optional_features_config.sh \
             scripts/verify_optional_features_config.sh scripts/resolve_release_tag.sh \
             scripts/repack_boot.sh scripts/tests/test_config_generation.sh \
-            scripts/tests/test_release_tag.sh scripts/tests/test_repack_boot.sh
+            scripts/tests/test_manager_version.sh scripts/tests/test_release_tag.sh \
+            scripts/tests/test_repack_boot.sh
           bash scripts/tests/test_config_generation.sh
+          bash scripts/tests/test_manager_version.sh
           bash scripts/tests/test_release_tag.sh
           bash scripts/tests/test_repack_boot.sh
 

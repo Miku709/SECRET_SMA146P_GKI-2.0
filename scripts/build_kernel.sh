@@ -120,7 +120,10 @@ ROOT_LABEL="$(sed -n 's/^ROOT_LABEL=//p' <<< "$ROOT_METADATA")"
 ROOT_VERSION="$(sed -n 's/^ROOT_VERSION=//p' <<< "$ROOT_METADATA")"
 ROOT_VERSION_NAME="$(sed -n 's/^ROOT_VERSION_NAME=//p' <<< "$ROOT_METADATA")"
 ROOT_COMMIT="$(sed -n 's/^ROOT_COMMIT=//p' <<< "$ROOT_METADATA")"
-[[ -n "$ROOT_LABEL" && -n "$ROOT_VERSION" && -n "$ROOT_COMMIT" ]] || die "Root metadata resolution failed"
+ROOT_VERSION_COMMIT="$(sed -n 's/^ROOT_VERSION_COMMIT=//p' <<< "$ROOT_METADATA")"
+ROOT_VERSION_BRANCH="$(sed -n 's/^ROOT_VERSION_BRANCH=//p' <<< "$ROOT_METADATA")"
+[[ -n "$ROOT_LABEL" && -n "$ROOT_VERSION" && -n "$ROOT_COMMIT" &&
+    -n "$ROOT_VERSION_COMMIT" && -n "$ROOT_VERSION_BRANCH" ]] || die "Root metadata resolution failed"
 [[ "$ROOT_COMMIT" == "$(git -C "$KSU_SRC" rev-parse HEAD)" ]] || die "Manager metadata does not match the selected integration commit"
 
 DRIVERS_MAKEFILE="$KERNEL_DIR/drivers/Makefile"
@@ -266,6 +269,8 @@ if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
         printf 'root_label=%s\n' "$ROOT_LABEL"
         printf 'root_version=%s\n' "$ROOT_VERSION"
         printf 'root_commit=%s\n' "$ROOT_COMMIT"
+        printf 'root_version_commit=%s\n' "$ROOT_VERSION_COMMIT"
+        printf 'root_version_branch=%s\n' "$ROOT_VERSION_BRANCH"
         printf 'kernel_release=%s\n' "$KERNEL_RELEASE"
         printf 'zip_name=%s\n' "$ZIP_NAME"
     } >> "$GITHUB_OUTPUT"
@@ -283,7 +288,8 @@ if [[ "$GENERATE_MANIFEST" == 1 ]]; then
         printf 'Configuration inputs (user mode): gki_defconfig, mediatek-bazel_defconfig, mt6833_overlay.config, S96901AA1.config\n'
         printf 'Root flavor: %s\n' "$ROOT_LABEL"
         printf 'Root manager version: %s (%s)\n' "$ROOT_VERSION" "$ROOT_VERSION_NAME"
-        printf 'Root manager commit: %s\n' "$ROOT_COMMIT"
+        printf 'Root integration commit: %s\n' "$ROOT_COMMIT"
+        printf 'Root manager version source: %s (%s)\n' "$ROOT_VERSION_BRANCH" "$ROOT_VERSION_COMMIT"
         printf 'Root integration: built-in\n'
         printf 'Performance profile: %s\n' "$PERFORMANCE_PROFILE"
         printf 'LTO mode: %s\n' "$LTO_MODE"

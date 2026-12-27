@@ -38,6 +38,8 @@ esac
 
 COMMIT="$(git -C "$SOURCE" rev-parse HEAD)"
 VERSION_NAME="$(git -C "$SOURCE" describe --tags --always)"
+VERSION_COMMIT="$COMMIT"
+VERSION_BRANCH=checkout
 
 case "$FLAVOR" in
     next)
@@ -65,13 +67,14 @@ case "$FLAVOR" in
             echo "Unrecognized SukiSU version formula in $VERSION_FILE" >&2
             exit 1
         }
-        [[ "$(git -C "$SOURCE" branch --show-current)" == "$BRANCH" ]] || {
-            echo "Selected SukiSU integration branch does not match REPO_BRANCH=$BRANCH" >&2
-            exit 1
-        }
-        COUNT="$(git -C "$SOURCE" rev-list --count HEAD)"
+        git -C "$SOURCE" fetch --quiet --force origin \
+            "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+        VERSION_REF="refs/remotes/origin/$BRANCH"
+        COUNT="$(git -C "$SOURCE" rev-list --count "$VERSION_REF")"
         VERSION=$((BASE + COUNT + OFFSET))
-        VERSION_NAME="$(git -C "$SOURCE" describe --tags --always HEAD)"
+        VERSION_NAME="$(git -C "$SOURCE" describe --tags --always "$VERSION_REF")"
+        VERSION_COMMIT="$(git -C "$SOURCE" rev-parse "$VERSION_REF")"
+        VERSION_BRANCH="$BRANCH"
         ;;
     kazesu)
         KBUILD="$SOURCE/kernel/Kbuild"
@@ -119,3 +122,5 @@ printf 'ROOT_LABEL=%s\n' "$LABEL"
 printf 'ROOT_VERSION=%s\n' "$VERSION"
 printf 'ROOT_VERSION_NAME=%s\n' "$VERSION_NAME"
 printf 'ROOT_COMMIT=%s\n' "$COMMIT"
+printf 'ROOT_VERSION_COMMIT=%s\n' "$VERSION_COMMIT"
+printf 'ROOT_VERSION_BRANCH=%s\n' "$VERSION_BRANCH"
