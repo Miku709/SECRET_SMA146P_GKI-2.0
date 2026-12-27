@@ -98,3 +98,40 @@ if [[ "${FEATURE_DROIDSPACES:-false}" == true ]]; then
         check_config "$symbol" y
     done
 fi
+
+# ---------------------------------------------------------
+# NoMount verification
+# ---------------------------------------------------------
+
+if [[ "${FEATURE_NOMOUNT:-false}" == "true" ]]; then
+    check_config NOMOUNT y
+else
+    check_config_disabled NOMOUNT
+fi
+
+# ---------------------------------------------------------
+# SUSFS verification
+# ---------------------------------------------------------
+
+if [[ "${FEATURE_SUSFS:-true}" == "false" ]]; then
+    case "${KSU:-next}" in
+        next|finasu|sukisu)
+            check_config KSU_SUSFS n
+
+            if [[ "${KSU:-next}" == "sukisu" ]]; then
+                check_config KSU_SUSFS_INLINE_HOOK n
+            fi
+            ;;
+
+        kazesu)
+            ;;
+
+        bakasu)
+            die "BakaSU's checked-in integration requires SUSFS"
+            ;;
+
+        *)
+            die "Cannot verify SUSFS selection for root manager '${KSU}'"
+            ;;
+    esac
+fi
