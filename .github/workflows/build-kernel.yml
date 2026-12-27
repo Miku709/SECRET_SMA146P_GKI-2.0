@@ -309,6 +309,7 @@ jobs:
           pattern: SM-A146U-*.zip
           path: release-assets
           merge-multiple: true
+          skip-decompress: true
 
       - name: Validate downloaded ZIP assets
         run: |
@@ -340,6 +341,7 @@ jobs:
           pattern: SM-A146U-*.zip
           path: release-assets
           merge-multiple: true
+          skip-decompress: true
 
       - name: Validate custom release tag and ZIP assets
         id: release

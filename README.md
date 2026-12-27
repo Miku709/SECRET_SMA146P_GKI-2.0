@@ -53,6 +53,21 @@ Configuration and build outputs are written to `out/dist/`; the original
 defconfig and overlay files are not modified. SUSFS and NoMount are excluded
 from this phase.
 
+Validation status
+
+- CI run `52130509585` built and packaged all five root flavors; the generated
+  AnyKernel ZIPs passed ZIP integrity checks.
+- Config-only run `52133361145` generated and uploaded `.config` and the build
+  manifest without compiling or packaging. The downloaded files confirmed the
+  selected built-in root and enabled feature symbols.
+- Automated tests cover configuration profiles and feature dependencies,
+  manager-version resolution, release-tag validation, and mocked repacking of
+  both stock boot image suffixes (`.img` and `.img.lz4`).
+- No unsupported root flavor was identified. SUSFS and NoMount remain
+  intentionally unsupported in Phase 1. A real stock boot image was not
+  supplied, so device-image repacking and booting are not verified. Stable and
+  prerelease publication were not exercised because they create live releases.
+
 Disclaimer
 
 This source is provided for development and educational purposes. Use at your own risk.
