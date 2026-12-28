@@ -256,12 +256,6 @@ fi
 else
     install_builtin
 fi
-    fi
-    KSU_LINK_ADDED=1
-    (cd "$KERNEL_DIR" && FINASU_DIR="$KSU_SRC" "$KSU_SRC/kernel/setup.sh" --dir "$KSU_SRC")
-else
-    install_builtin
-fi
 
 if [[ "${FEATURE_DROIDSPACES:-false}" == true ]]; then
     PATCH="$ROOT/scripts/patches/droidspaces-fix-sysvipc-kabi-sm-a146u.patch"
