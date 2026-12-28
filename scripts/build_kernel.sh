@@ -170,12 +170,16 @@ install_builtin() {
 }
 
 if [[ "$KSU" == finasu ]]; then
-    [[ -f "$KSU_SRC/kernel/setup.sh" ]] || die "FinaSU's supported built-in setup script was not found"
+    [[ -f "$KSU_SRC/kernel/setup.sh" ]] ||
+        die "FinaSU's supported built-in setup script was not found"
+
     [[ ! -e "$KSU_LINK" && ! -L "$KSU_LINK" ]] ||
         die "Existing drivers/kernelsu prevents safe FinaSU integration"
+
     if ! grep -Fxq 'obj-$(CONFIG_KSU) += kernelsu/' "$DRIVERS_MAKEFILE"; then
         MAKE_HOOK_ADDED=1
     fi
+fi
     
     
     if [[ "$KSU" == finasu ]]; then
