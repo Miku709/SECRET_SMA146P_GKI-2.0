@@ -17,6 +17,18 @@ check_config() {
         die "Requested CONFIG_${symbol}=${expected}, but final .config has ${actual:-undefined}; Kconfig dependency or source support is unavailable"
 }
 
+check_config_disabled() {
+    local symbol="$1"
+    local actual
+
+    actual="$("$KERNEL_DIR/scripts/config" \
+        --file "$CONFIG_FILE" --state "$symbol" || true)"
+
+    [[ "$actual" == "n" || -z "$actual" ]] ||
+        die "Expected CONFIG_${symbol} to be disabled, but final .config has ${actual}"
+}
+
+
 case "${LTO_MODE:-default}" in
     default) ;;
     thin)
