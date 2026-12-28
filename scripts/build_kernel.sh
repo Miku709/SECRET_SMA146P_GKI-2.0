@@ -179,14 +179,7 @@ if [[ "$KSU" == finasu ]]; then
     if ! grep -Fxq 'obj-$(CONFIG_KSU) += kernelsu/' "$DRIVERS_MAKEFILE"; then
         MAKE_HOOK_ADDED=1
     fi
-fi
-    
-    
-    if [[ "$KSU" == finasu ]]; then
-    ...
-else
-    install_builtin
-fi
+
 
 # ---------------------------------------------------------
 # SUSFS integration
@@ -251,6 +244,7 @@ fi
     
     if ! grep -Fxq 'source "drivers/kernelsu/Kconfig"' "$DRIVERS_KCONFIG"; then
         KCONFIG_HOOK_ADDED=1
+    if [[ "$KSU" == finasu ]]; then
     fi
     KSU_LINK_ADDED=1
     (cd "$KERNEL_DIR" && FINASU_DIR="$KSU_SRC" "$KSU_SRC/kernel/setup.sh" --dir "$KSU_SRC")
